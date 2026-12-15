@@ -1,0 +1,44 @@
+# Crawl the GavangTV API and publish all.m3u + index.html to the `pages` branch
+# as a single orphan commit (force-push, so history never grows).
+# If main.py fails (API down/changed) the job stops before pushing, so the last
+# good playlist stays live.
+name: publish
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"  # GitHub's minimum; runs are often delayed by a few minutes
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install Pillow  # only for GAVANGTV_LOGO=vs composite logos
+      - name: Crawl
+        env:
+          GAVANGTV_OUT: public
+          GAVANGTV_LOGO: vs
+        run: python main.py
+      - name: Push to pages branch
+        run: |
+          cd public
+          rm -f matches_*.json  # debug dumps, not published
+          touch .nojekyll
+          git init -q -b pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "gavangtv m3u $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" pages

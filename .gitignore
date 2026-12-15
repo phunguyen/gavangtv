@@ -1,0 +1,6 @@
+__pycache__/
+output/
+public/
+venv/
+.pages/
+deploy.log
