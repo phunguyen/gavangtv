@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  actions: write  # keepalive step re-enables this workflow
 
 concurrency:
   group: publish
@@ -21,6 +22,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # GitHub disables schedules in public repos after 60 days without repo
+      # activity; re-enabling via API each run resets that.
+      - name: Keepalive
+        continue-on-error: true
+        run: >
+          curl -fsS -X PUT
+          -H "Authorization: Bearer ${{ github.token }}"
+          -H "Accept: application/vnd.github+json"
+          "${{ github.api_url }}/repos/${{ github.repository }}/actions/workflows/publish.yml/enable"
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
